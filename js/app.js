@@ -17,11 +17,11 @@
   var KEY = 'bjt.v1';
 
   /* ---------- Speicher: nur Zähler, kein Handverlauf -> feste Größe ---------- */
-  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3 }; }
+  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3, ccPace: 10, ccSpots: 1, ccVar: 'quick', ccQuickN: 20, ccRoundsN: 3, decks: 6, halfDecks: false, ccRounds: 0, ccOk: 0, tcRounds: 0, tcOk: 0 }; }
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY));
-      if (d && d.v === 1) { var f = fresh(); for (var k in f) if (!(k in d)) d[k] = f[k]; return d; }
+      if (d && d.v === 1) { if (!('ccQuickN' in d)) d.ccVar = 'quick'; var f = fresh(); for (var k in f) if (!(k in d)) d[k] = f[k]; return d; }
     } catch (e) {}
     return fresh();
   }
@@ -67,7 +67,7 @@
         }).join('') + '</span>' : '') + '<b>' + m[1] + '</b><small>' + m[2] + '</small></button>';
       }).join('') + '</div>' +
       '<div class="row-sp"><button class="tile-speed" data-a="start" data-x="speed"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7.5"/><path d="M12 14V10.5M10 3h4M18.5 7.5l1.5-1.5"/></svg><b>Speed</b><small>Rekord</small><strong>' + sBest() + '</strong></button>' +
-      '<div class="tile-cc" aria-disabled="true"><span class="badge">Bald verfügbar</span><span class="t-title">Card Counting</span></div></div>' +
+      '<button class="tile-speed tile-count" data-a="ccMenu"><span class="cc-ico" aria-hidden="true">+1</span><b>Card Counting</b><small>Hi-Lo</small><strong>' + ((D.ccRounds + D.tcRounds) ? Math.round(100 * (D.ccOk + D.tcOk) / (D.ccRounds + D.tcRounds)) + ' %' : '–') + '</strong></button></div>' +
       '<div class="perf-head"><h2>Deine Leistung</h2><button class="btn-outline' + (ui.confirmReset ? ' warn' : '') + '" data-a="reset">' + (ui.confirmReset ? 'Wirklich?' : 'Zurücksetzen') + '</button></div>' +
       '<div class="perf"><div class="perf-nums">' +
         '<div><b>' + D.hands + '</b><span>Hände gespielt</span></div>' +
@@ -187,6 +187,11 @@
         return '<div class="mini">' + head('<div class="h name">' + t[1] + '</div>') + stratRows(t[0], false) + '</div>';
       }).join('') + legend('small') + '</div>';
   }
+  function opts(key, list, cur) {
+    return '<div class="opts n' + list.length + '">' + list.map(function (o) {
+      return '<button class="' + (String(o[0]) === String(cur) ? 'on' : '') + '" data-a="opt" data-x="' + key + ':' + o[0] + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
   function settings() {
     return '<div class="scroll"><div class="col"><h1>Einstellungen</h1><h3 class="sect">Allgemein</h3><div class="list">' +
       '<div class="li"><span>Dealer bei Soft 17</span><span>Zieht (H17)</span></div>' +
@@ -199,6 +204,17 @@
       '</div><h3 class="sect">Spielmodi</h3><div class="list">' +
       '<div class="li col-li"><div class="li-row"><span>Speed: Zeit bis Game Over<small class="sub">(gilt auch für den Rekord)</small></span><b id="speedVal">' + D.speedSec + ' s</b></div>' +
       '<input type="range" class="range" min="2" max="10" step="1" value="' + D.speedSec + '" data-in="speedSec" aria-label="Sekunden bis Game Over"></div>' +
+      '</div><h3 class="sect">Card Counting: Running Count</h3><div class="list">' +
+      '<div class="li col-li"><div class="li-row"><span>Zeit pro Karte</span><b id="ccPaceVal">' + paceTxt() + '</b></div>' +
+      '<input type="range" class="range" min="5" max="30" step="1" value="' + D.ccPace + '" data-in="ccPace" aria-label="Zeit pro Karte in Zehntelsekunden"></div>' +
+      '<div class="li col-li"><span>Variante</span>' + opts('ccVar', [['quick', 'Schnell'], ['deck', 'Einzeldeck'], ['shoe', 'Am Tisch']], D.ccVar) + '</div>' +
+      (D.ccVar === 'quick' ? '<div class="li col-li"><span>Karten pro Runde</span>' + opts('ccQuickN', [[10, '10'], [20, '20'], [30, '30']], D.ccQuickN) + '</div>' : '') +
+      (D.ccVar === 'shoe' ? '<div class="li col-li"><span>Spots am Tisch</span>' + opts('ccSpots', [[1, '1'], [2, '2'], [3, '3']], D.ccSpots) + '</div>' +
+        '<div class="li col-li"><div class="li-row"><span>Runden bis zur Abfrage</span><b id="ccRoundsVal">' + D.ccRoundsN + '</b></div>' +
+        '<input type="range" class="range" min="1" max="10" step="1" value="' + D.ccRoundsN + '" data-in="ccRoundsN" aria-label="Runden bis zur Abfrage"></div>' : '') +
+      '</div><h3 class="sect">Card Counting: True Count</h3><div class="list">' +
+      '<div class="li col-li"><span>Decks im Schuh</span>' + opts('decks', [[1, '1'], [2, '2'], [4, '4'], [6, '6'], [8, '8']], D.decks) + '</div>' +
+      '<div class="li"><span>Halbe Decks schätzen<small class="sub">Aus: nur ganze Decks (für Einsteiger)</small></span><button class="toggle' + (D.halfDecks ? ' on' : '') + '" data-a="toggleHalf" aria-label="Halbe Decks schätzen" aria-pressed="' + D.halfDecks + '"></button></div>' +
       '</div></div></div>';
   }
   function nav() {
@@ -215,6 +231,10 @@
     var s = ui.screen, body, cls = 'screen';
     if (s === 'training') { body = training(); cls += ' train'; }
     else if (s === 'help') { body = help(); cls += ' help'; }
+    else if (s === 'rc') { body = rcDrill(); cls += ' train'; }
+    else if (s === 'tc') { body = tcDrill(); cls += ' train'; }
+    else if (s === 'ccmenu') { body = ccMenu(); cls += ' help'; }
+    else if (s === 'ccinfo') { body = ccInfo(); cls += ' help'; }
     else body = ({ home: home, strategy: strategy, stats: stats, settings: settings })[s]() + nav();
     if (ui.anim) cls += ' ' + ui.anim;
     app.innerHTML = '<div class="' + cls + '">' + body + '</div>';
@@ -248,9 +268,231 @@
     ui.hand = BJ.dealFor(BJ.pickCell(ui.mode, D.stats));
   }
 
+  /* ---------- Card Counting (Hi-Lo) ---------- */
+  var CC_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], CC_SUITS = ['♠', '♥', '♦', '♣'];
+  function hilo(r) { return ['2', '3', '4', '5', '6'].indexOf(r) >= 0 ? 1 : ['7', '8', '9'].indexOf(r) >= 0 ? 0 : -1; }
+  function cval(r) { return r === 'A' ? 11 : ['10', 'J', 'Q', 'K'].indexOf(r) >= 0 ? 10 : parseInt(r, 10); }
+  function paceTxt() { return (D.ccPace / 10).toFixed(1).replace('.', ',') + ' s'; }
+  function sign(n) { return n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0'; }
+  function mkCard(r, su) { return { rank: r, suit: su, red: su === '♥' || su === '♦' }; }
+  function newDeck(n) {
+    var d = [];
+    for (var k = 0; k < n; k++) for (var i = 0; i < 13; i++) for (var j = 0; j < 4; j++) d.push(mkCard(CC_RANKS[i], CC_SUITS[j]));
+    for (var x = d.length - 1; x > 0; x--) { var y = Math.floor(Math.random() * (x + 1)), t = d[x]; d[x] = d[y]; d[y] = t; }
+    return d;
+  }
+  function handTotal(cs) {
+    var t = 0, a = 0;
+    cs.forEach(function (c) { t += cval(c.rank); if (c.rank === 'A') a++; });
+    while (t > 21 && a) { t -= 10; a--; }
+    return { t: t, soft: a > 0 };
+  }
+  var ccTimer = null;
+  function stopCC() { if (ccTimer) { clearTimeout(ccTimer); ccTimer = null; } }
+
+  /* Ereignisse einer Runde am Tisch: Austeilen, Spieler ziehen, Dealer deckt auf und zieht (H17) */
+  function roundEvents(shoe, spots) {
+    var ev = [], hands = [], dl = [], k;
+    function draw() { return shoe.cards[shoe.pos++]; }
+    for (k = 0; k < spots; k++) { hands.push([]); }
+    for (k = 0; k < spots; k++) { var c1 = draw(); hands[k].push(c1); ev.push({ to: k, card: c1 }); }
+    var up = draw(); dl.push(up); ev.push({ to: 'd', card: up });
+    for (k = 0; k < spots; k++) { var c2 = draw(); hands[k].push(c2); ev.push({ to: k, card: c2 }); }
+    var hole = draw(); dl.push(hole); ev.push({ to: 'd', card: hole, down: true });
+    var upv = cval(up.rank);
+    for (k = 0; k < spots; k++) {
+      while (true) {
+        var h = handTotal(hands[k]);
+        var hit = h.soft ? h.t <= 17 : (h.t <= 11 || (h.t <= 16 && (upv >= 7 || h.t < 12)));
+        if (!hit || h.t >= 21) break;
+        var c = draw(); hands[k].push(c); ev.push({ to: k, card: c });
+      }
+    }
+    ev.push({ reveal: true, card: hole });
+    while (true) {
+      var dh = handTotal(dl);
+      if (dh.t > 17 || (dh.t === 17 && !dh.soft)) break;
+      var dc = draw(); dl.push(dc); ev.push({ to: 'd', card: dc });
+    }
+    return { ev: ev, up: up, hole: hole };
+  }
+
+  function randCards(n) {
+    var a = [];
+    for (var i = 0, c = 0; i < n; i++) {
+      var r = CC_RANKS[Math.floor(Math.random() * 13)], su = CC_SUITS[Math.floor(Math.random() * 4)];
+      if (Math.abs(c + hilo(r)) > 10) { i--; continue; } /* Count bleibt immer zwischen −10 und +10 */
+      c += hilo(r); a.push(mkCard(r, su));
+    }
+    return a;
+  }
+  /* 9 Antworten zur Auswahl, die richtige an zufälliger Stelle */
+  function choices(v) { var k = Math.floor(Math.random() * 9), a = []; for (var i = 0; i < 9; i++) a.push(v - k + i); return a; }
+  function rcStart() {
+    stopCC();
+    var deck = D.ccVar !== 'shoe';
+    ui.cc = { phase: 'ready', deck: deck, quick: D.ccVar === 'quick', total: D.ccVar === 'quick' ? D.ccQuickN : 52, shoe: { cards: newDeck(deck ? 1 : 6), pos: 0 }, rc: 0, guess: 0, ok: null, table: null, single: null, roundsLeft: 0, upLast: null, holeLast: null, reshuffled: false };
+  }
+  function rcGo() {
+    var c = ui.cc; stopCC();
+    c.guess = 0; c.ok = null; c.hint = '';
+    if (c.deck) {
+      c.shoe = { cards: c.quick ? randCards(c.total) : newDeck(1), pos: 0 }; c.rc = 0;
+      c.phase = 'run'; c.single = null;
+      var stepD = function () {
+        if (ui.screen !== 'rc' || c.phase !== 'run') return;
+        if (c.shoe.pos >= c.total) { c.phase = 'ask'; c.single = null; c.choices = choices(c.rc); render(); return; }
+        c.single = c.shoe.cards[c.shoe.pos++]; c.rc += hilo(c.single.rank); ui.flip = true; render();
+        ccTimer = setTimeout(stepD, D.ccPace * 100);
+      };
+      stepD(); return;
+    }
+    /* Schuh: 6 Decks, neu mischen bei 75 % Penetration */
+    c.reshuffled = false;
+    if (c.shoe.pos > 6 * 52 * 0.75 || Math.abs(c.rc) > 10) { c.shoe = { cards: newDeck(6), pos: 0 }; c.rc = 0; c.reshuffled = true; }
+    c.roundsLeft = D.ccRoundsN;
+    c.phase = 'run';
+    nextRound();
+  }
+  function nextRound() {
+    var c = ui.cc;
+    var r = roundEvents(c.shoe, D.ccSpots);
+    c.table = { d: [], s: [] };
+    for (var k = 0; k < D.ccSpots; k++) c.table.s.push([]);
+    c.upLast = r.up; c.holeLast = r.hole;
+    var i = 0;
+    var step = function () {
+      if (ui.screen !== 'rc' || c.phase !== 'run') return;
+      if (i >= r.ev.length) {
+        c.roundsLeft--;
+        ccTimer = setTimeout(function () {
+          if (ui.screen !== 'rc' || c.phase !== 'run') return;
+          if (c.roundsLeft <= 0) { c.phase = 'ask'; c.table = null; c.choices = choices(c.rc); render(); }
+          else nextRound();
+        }, Math.max(500, D.ccPace * 100));
+        return;
+      }
+      var e = r.ev[i++];
+      c.tick = (c.tick || 0) + 1;
+      if (e.reveal) { c.table.d[1] = { card: e.card, down: false, at: c.tick, fx: 'flip' }; c.rc += hilo(e.card.rank); }
+      else if (e.to === 'd') { c.table.d.push({ card: e.card, down: !!e.down, at: c.tick, fx: 'new' }); if (!e.down) c.rc += hilo(e.card.rank); }
+      else { c.table.s[e.to].push({ card: e.card, at: c.tick, fx: 'new' }); c.rc += hilo(e.card.rank); }
+      render();
+      ccTimer = setTimeout(step, D.ccPace * 100);
+    };
+    step();
+  }
+  function smallCard(x) {
+    var fx = x.at === ui.cc.tick ? ' ' + x.fx : '';
+    if (x.down) return '<div class="scard back' + fx + '"></div>';
+    var c = x.card;
+    return '<div class="scard' + (c.red ? ' red' : '') + fx + '"><span>' + c.rank + '</span><i>' + c.suit + '</i></div>';
+  }
+  function hud(title, sc, st) {
+    var pct = st ? Math.round(100 * sc / st) + ' %' : '–';
+    return '<div class="topbar"><button class="round" data-a="ccMenu" aria-label="Zurück zu Card Counting">' + svg(ICON.back) + '</button>' +
+      '<div class="mode"><small>Card Counting</small><b>' + title + '</b></div>' +
+      '<div class="score"><b>' + sc + ' / ' + st + '</b><span>' + pct + '</span></div></div>';
+  }
+  var RULES = '<p class="cc-rules"><span>2–6 <b>+1</b></span><span>7–9 <b>0</b></span><span>10–A <b>−1</b></span></p>';
+  function stepper(val, act) {
+    return '<div class="stepper"><button class="act small" data-a="' + act + '" data-x="-1" aria-label="minus eins">−</button><b>' + val + '</b><button class="act small" data-a="' + act + '" data-x="1" aria-label="plus eins">+</button></div>';
+  }
+  function rcDrill() {
+    var c = ui.cc, mid, panel;
+    if (c.deck) {
+      mid = '<div class="row-cards cc-row">' + (c.single ? cardHTML(c.single) : '<div class="card back"></div>') + '</div>' +
+        '<div class="hand-lbl">' + (c.phase === 'run' ? 'Karte ' + c.shoe.pos + ' / ' + c.total : c.phase === 'ready' ? (c.quick ? c.total + ' Karten' : 'Einzeldeck-Countdown') : c.total + ' Karten gezählt') + '</div>';
+    } else if (c.table) {
+      mid = '<div class="cc-table"><div class="cc-dealer"><div class="cc-lbl">Dealer</div><div class="cc-hand">' + c.table.d.map(smallCard).join('') + '</div></div>' +
+        '<div class="cc-spots n' + c.table.s.length + '">' + c.table.s.map(function (h, k) {
+          return '<div class="cc-spot"><div class="cc-hand">' + h.map(smallCard).join('') + '</div><div class="cc-lbl">Spot ' + (k + 1) + '</div></div>';
+        }).join('') + '</div></div>';
+    } else {
+      mid = '<div class="row-cards cc-row"><div class="card back"></div></div><div class="hand-lbl">' +
+        (c.phase === 'ready' ? 'Schuh: 6 Decks, ' + D.ccSpots + (D.ccSpots === 1 ? ' Spot' : ' Spots') : 'Karten im Ablagestapel: ' + c.shoe.pos) + '</div>';
+    }
+    if (c.phase === 'ready') {
+      panel = '<div class="panel deal-panel">' + RULES + '<p>' + (c.quick ? c.total + ' Karten werden nacheinander aufgedeckt. Zähle mit und tippe am Ende den Count an.' : c.deck ? 'Zähle alle 52 Karten. Am Ende muss der Count 0 sein.' : 'Der Tisch spielt ein paar Runden, dann fragt die App deinen Running Count ab.') + '</p><button class="btn-big blue" data-a="rcGo">Start</button></div>';
+    } else if (c.phase === 'run') {
+      panel = '<div class="panel deal-panel">' + RULES + (c.reshuffled ? '<p class="cc-note">Neuer Schuh gemischt: Count startet bei 0</p>' : '<p>Zählen …</p>') + '<span></span></div>';
+    } else if (c.phase === 'ask') {
+      panel = '<div class="panel deal-panel ask"><p>Wie ist der Running Count?</p><div class="choices">' + c.choices.map(function (v) {
+        return '<button class="choice" data-a="rcPick" data-x="' + v + '">' + sign(v) + '</button>';
+      }).join('') + '</div></div>';
+    } else {
+      panel = '<div class="panel feedback ' + (c.ok ? 'ok' : 'bad') + (D.franzi ? ' franzi' : '') + '"><div class="fb-head"><b>' + (c.ok ? 'RICHTIG' : 'FALSCH') + '</b>' +
+        (D.franzi ? '' : '<span>' + (c.ok ? 'Running Count: ' + sign(c.rc) : 'Deine Antwort: ' + sign(c.guess) + ', richtig wäre ' + sign(c.rc)) + '</span>') + '</div>' +
+        (c.hint && !D.franzi ? '<div class="why">' + c.hint + '</div>' : '') +
+        '<button class="btn-next" data-a="rcGo">' + (c.quick ? 'Nochmal' : c.deck ? 'Neues Deck' : 'Weiterzählen') + '</button></div>';
+    }
+    return '<div class="felt">' + hud('Running Count', ui.sc, ui.st) + '<div class="table-area">' + mid + '</div></div>' + panel;
+  }
+
+  /* True Count: abgeschnitten Richtung 0 */
+  function tcNew() {
+    var n = D.decks, unit = D.halfDecks ? 0.5 : 1, steps = [];
+    for (var r = unit; r <= n; r += unit) if (r >= 0.5) steps.push(r);
+    if (n > 1) steps = steps.filter(function (r) { return r >= 1 || D.halfDecks; });
+    var rem = steps[Math.floor(Math.random() * steps.length)];
+    var rc = Math.floor(Math.random() * 21) - 10; /* Running Count höchstens ±10 */
+    ui.tc = { phase: 'ask', rem: rem, rc: rc, tc: Math.trunc(rc / rem), guess: 0, ok: null };
+  }
+  function trayHTML(n, rem) {
+    var used = n - rem, pct = Math.round(100 * used / n), ticks = '';
+    for (var i = 1; i < n; i++) ticks += '<i class="tk p' + Math.round(100 * i / n) + '"></i>';
+    return '<div class="tray-wrap"><div class="tray">' + ticks + '<div class="fill f' + pct + '"></div></div><div class="tray-lbl">Ablagestapel<br><span>' + n + (n === 1 ? ' Deck' : ' Decks') + ' im Schuh</span></div></div>';
+  }
+  function tcDrill() {
+    var t = ui.tc, panel;
+    var mid = '<div class="tc-area">' + trayHTML(D.decks, t.rem) + '<div class="rc-big"><small>Running Count</small><b>' + sign(t.rc) + '</b></div></div>';
+    if (t.phase === 'ask') {
+      panel = '<div class="panel deal-panel"><p>Wie ist der True Count?</p>' + stepper(sign(t.guess), 'tcStep') + '<button class="btn-big blue" data-a="tcCheck">Prüfen</button></div>';
+    } else {
+      var ex = sign(t.rc) + ' ÷ ' + String(t.rem).replace('.', ',') + ' Restdecks = ' + (t.rc / t.rem).toFixed(2).replace(/\.?0+$/, '').replace('.', ',').replace('-', '−') + ' → abgeschnitten ' + sign(t.tc);
+      panel = '<div class="panel feedback ' + (t.ok ? 'ok' : 'bad') + (D.franzi ? ' franzi' : '') + '"><div class="fb-head"><b>' + (t.ok ? 'RICHTIG' : 'FALSCH') + '</b>' +
+        (D.franzi ? '' : '<span>' + (t.ok ? 'True Count: ' + sign(t.tc) : 'Deine Antwort: ' + sign(t.guess) + ', richtig wäre ' + sign(t.tc)) + '</span>') + '</div>' +
+        (D.franzi ? '' : '<div class="why"><b>Rechnung</b>' + ex + '</div>') +
+        '<button class="btn-next" data-a="tcNext">Nächste Aufgabe</button></div>';
+    }
+    return '<div class="felt">' + hud('True Count', ui.sc, ui.st) + '<div class="table-area">' + mid + '</div></div>' + panel;
+  }
+
+  function ccInfo() {
+    function cs(list) { return '<div class="ex-cards">' + list.map(function (x) { return cardHTML(mkCard(x[0], x[1])); }).join('') + '</div>'; }
+    var seq = [['5', '♥'], ['K', '♠'], ['3', '♣'], ['9', '♦'], ['6', '♠']], run = 0;
+    var seqHTML = '<div class="ex-arrow" aria-hidden="true"><i></i></div><div class="ex-seq">' + seq.map(function (x) {
+      run += hilo(x[0]);
+      return '<div class="ex-step">' + cardHTML(mkCard(x[0], x[1])) + '<small>' + sign(hilo(x[0])) + '</small><b>' + sign(run) + '</b></div>';
+    }).join('') + '</div>';
+    return '<div class="scroll"><div class="help-head"><button class="round" data-a="ccMenu" aria-label="Zurück zu Card Counting">' + svg(ICON.back) + '</button><b>So funktioniert Zählen</b></div>' +
+      '<div class="ex"><h4>1. Jede Karte hat einen Wert</h4>' +
+      '<div class="ex-row">' + cs([['2', '♣'], ['4', '♥'], ['6', '♠']]) + '<b class="pos">+1</b><span>Kleine Karten 2 bis 6</span></div>' +
+      '<div class="ex-row">' + cs([['7', '♦'], ['8', '♠'], ['9', '♥']]) + '<b>0</b><span>Neutral: 7, 8, 9</span></div>' +
+      '<div class="ex-row">' + cs([['10', '♠'], ['K', '♥'], ['A', '♣']]) + '<b class="neg">−1</b><span>Große Karten 10 bis Ass</span></div></div>' +
+      '<div class="ex"><h4>2. Running Count</h4><p>Addiere jede Karte, die du siehst. Unter jeder Karte ihr Wert, darunter der laufende Stand.</p>' + seqHTML +
+      '</div>' +
+      '<div class="ex"><h4>3. True Count</h4><p>Teile den Running Count durch die Decks, die noch im Schuh sind. Die Restdecks schätzt du am Ablagestapel.</p>' +
+      '<div class="ex-calc"><span>+7</span><i>÷</i><span>2 Decks</span><i>=</i><span>3,5</span><i>→</i><b>+3</b></div>' +
+      '<div class="ex-calc"><span>−7</span><i>÷</i><span>2 Decks</span><i>=</i><span>−3,5</span><i>→</i><b>−3</b></div>' +
+      '<p class="tip">Immer Richtung 0 abschneiden, nie aufrunden.</p></div>' +
+      '<div class="ex"><h4>4. Wofür?</h4><p>Je höher der True Count, desto mehr große Karten sind noch im Schuh. Das ist gut für dich: höher setzen und in manchen Situationen von der Basic Strategy abweichen.</p></div>' +
+      '</div>';
+  }
+  function ccMenu() {
+    function pc(a, b) { return b ? Math.round(100 * a / b) + ' %' : '–'; }
+    return '<div class="scroll"><div class="help-head"><button class="round" data-a="home" aria-label="Zurück zur Startseite">' + svg(ICON.back) + '</button><b>Card Counting</b><button class="round info" data-a="ccInfo" aria-label="Erklärung öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="' + ICON.help + '"/></svg></button></div>' +
+      '<p class="desc">Hi-Lo: 2–6 zählen +1, 7–9 zählen 0, 10 bis Ass zählen −1. Einstellungen für Tempo, Spots und Decks findest du unter Einstellungen → Card Counting.</p>' +
+      '<div class="cc-modes">' +
+      '<button class="cc-mode" data-a="rcOpen"><b>Running Count</b><small>' + (D.ccVar === 'quick' ? 'Schnell, ' + D.ccQuickN + ' Karten' : D.ccVar === 'deck' ? 'Einzeldeck-Countdown' : 'Am Tisch, ' + D.ccSpots + (D.ccSpots === 1 ? ' Spot' : ' Spots')) + '</small><strong>' + pc(D.ccOk, D.ccRounds) + '</strong></button>' +
+      '<button class="cc-mode" data-a="tcOpen"><b>True Count</b><small>' + D.decks + (D.decks === 1 ? ' Deck' : ' Decks') + ', ' + (D.halfDecks ? 'halbe' : 'ganze') + ' Decks schätzen</small><strong>' + pc(D.tcOk, D.tcRounds) + '</strong></button>' +
+      ['Deviations', 'Free Play'].map(function (n) { return '<div class="cc-mode soon"><b>' + n + '</b><small>Bald verfügbar</small></div>'; }).join('') +
+      '</div></div>';
+  }
+
   var handlers = {
     start: function (m) { stopTimer(); ui.queue = []; ui.count = 0; ui.sel = null; ui.editing = false; ui.mode = m; ui.sc = 0; ui.st = 0; ui.dealt = false; ui.answer = null; ui.hand = null; ui.screen = 'training'; ui.anim = 'anim-r'; },
-    home: function () { stopTimer(); ui.queue = []; ui.count = 0; ui.screen = 'home'; ui.anim = 'anim-l'; ui.sc = 0; ui.st = 0; ui.dealt = false; },
+    home: function () { stopTimer(); stopCC(); ui.queue = []; ui.count = 0; ui.screen = 'home'; ui.anim = 'anim-l'; ui.sc = 0; ui.st = 0; ui.dealt = false; },
     deal: function () { newHand(); ui.dealt = true; },
     next: function () { newHand(); },
     restart: function () { ui.sc = 0; ui.st = 0; newHand(); },
@@ -278,6 +520,39 @@
       save();
     },
     help: function () { ui.screen = 'help'; ui.anim = 'anim-r'; },
+    ccInfo: function () { ui.screen = 'ccinfo'; ui.anim = 'anim-r'; },
+    ccMenu: function () { stopCC(); var back = ui.screen === 'rc' || ui.screen === 'tc' || ui.screen === 'ccinfo'; ui.screen = 'ccmenu'; ui.anim = back ? 'anim-l' : 'anim-r'; },
+    rcOpen: function () { stopCC(); ui.sc = 0; ui.st = 0; rcStart(); ui.screen = 'rc'; ui.anim = 'anim-r'; },
+    rcGo: function () { rcGo(); },
+    rcPick: function (v) { ui.cc.guess = parseInt(v, 10); handlers.rcCheck(); },
+    rcStep: function (d) { ui.cc.guess = Math.max(-60, Math.min(60, ui.cc.guess + parseInt(d, 10))); },
+    rcCheck: function () {
+      var c = ui.cc, ok = D.franzi || c.guess === c.rc;
+      c.ok = ok; c.phase = 'done'; c.hint = '';
+      if (!ok && !c.deck) {
+        var hu = hilo(c.upLast.rank), hh = hilo(c.holeLast.rank);
+        if (hu && c.guess === c.rc + hu) c.hint = 'Du bist genau um die Dealer-Upcard (' + c.upLast.rank + ') daneben. Hast du sie doppelt gezählt, beim Austeilen und beim Aufdecken?';
+        else if (hh && c.guess === c.rc - hh) c.hint = 'Du bist genau um die Hole Card (' + c.holeLast.rank + ') daneben. Die verdeckte Karte zählt erst, wenn der Dealer sie aufdeckt.';
+      }
+      ui.st++; if (ok) ui.sc++;
+      if (!D.franzi) { D.ccRounds++; if (ok) D.ccOk++; save(); }
+      if (!ok) c.rc = c.rc; /* weiter mit dem echten Count */
+    },
+    tcOpen: function () { stopCC(); ui.sc = 0; ui.st = 0; tcNew(); ui.screen = 'tc'; ui.anim = 'anim-r'; },
+    tcNext: function () { tcNew(); },
+    tcStep: function (d) { ui.tc.guess = Math.max(-30, Math.min(30, ui.tc.guess + parseInt(d, 10))); },
+    tcCheck: function () {
+      var t = ui.tc, ok = D.franzi || t.guess === t.tc;
+      t.ok = ok; t.phase = 'done'; ui.st++; if (ok) ui.sc++;
+      if (!D.franzi) { D.tcRounds++; if (ok) D.tcOk++; save(); }
+    },
+    opt: function (v) {
+      var kv = v.split(':'), k = kv[0], x = kv[1];
+      if (k === 'ccSpots' || k === 'decks' || k === 'ccQuickN') D[k] = parseInt(x, 10);
+      else if (k === 'ccVar') D.ccVar = x;
+      save();
+    },
+    toggleHalf: function () { D.halfDecks = !D.halfDecks; save(); },
     closeHelp: function () { ui.screen = 'training'; ui.anim = 'anim-l'; },
     nav: function (s) { ui.screen = s; ui.editing = false; ui.sel = null; ui.confirmReset = false; },
     tab: function (t) { ui.tab = t; ui.sel = null; },
@@ -295,7 +570,7 @@
     },
     reset: function () {
       if (!ui.confirmReset) { ui.confirmReset = true; return; }
-      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
+      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, ccPace: D.ccPace, ccSpots: D.ccSpots, ccVar: D.ccVar, ccQuickN: D.ccQuickN, ccRoundsN: D.ccRoundsN, decks: D.decks, halfDecks: D.halfDecks, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.ccPace = keep.ccPace; D.ccSpots = keep.ccSpots; D.ccVar = keep.ccVar; D.ccQuickN = keep.ccQuickN; D.ccRoundsN = keep.ccRoundsN; D.decks = keep.decks; D.halfDecks = keep.halfDecks; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
       ui.confirmReset = false; save();
     },
     toggleExplain: function () { D.explain = !D.explain; save(); },
@@ -318,6 +593,14 @@
     if (t.getAttribute('data-in') === 'speedSec') {
       D.speedSec = Math.min(10, Math.max(2, parseInt(t.value, 10) || 3)); save();
       var v = document.getElementById('speedVal'); if (v) v.textContent = D.speedSec + ' s';
+    }
+    if (t.getAttribute('data-in') === 'ccRoundsN') {
+      D.ccRoundsN = Math.min(10, Math.max(1, parseInt(t.value, 10) || 3)); save();
+      var z = document.getElementById('ccRoundsVal'); if (z) z.textContent = D.ccRoundsN;
+    }
+    if (t.getAttribute('data-in') === 'ccPace') {
+      D.ccPace = Math.min(30, Math.max(5, parseInt(t.value, 10) || 10)); save();
+      var y = document.getElementById('ccPaceVal'); if (y) y.textContent = paceTxt();
     }
     if (t.getAttribute('data-in') === 'retryN') {
       D.retryN = Math.min(10, Math.max(3, parseInt(t.value, 10) || 3)); save();
