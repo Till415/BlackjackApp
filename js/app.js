@@ -2,6 +2,21 @@
 (function () {
   'use strict';
   var BJ = window.BJ;
+
+  // iOS-Homescreen-App: Höhe selbst setzen, weil iOS dort den Bildschirm um die Statusleiste zu kurz meldet.
+  function fitHeight() {
+    var h = window.innerHeight;
+    if (window.navigator.standalone === true) {
+      var sh = Math.max(window.screen.width, window.screen.height);
+      if (sh > h) h = sh;
+    }
+    var r = document.documentElement.style;
+    r.setProperty('--H', h + 'px');
+    r.setProperty('--vh', (h / 100) + 'px');
+  }
+  fitHeight();
+  window.addEventListener('resize', fitHeight);
+  window.addEventListener('orientationchange', function () { setTimeout(fitHeight, 300); });
   var COLS = BJ.COLS, ACT = BJ.ACTIONS;
   var KEY = 'bjt.v1';
 
@@ -107,8 +122,8 @@
       '<div class="table-area"><div class="row-cards">' + dealerCard + '<div class="deck"></div></div>' +
       '<div class="dealer-lbl">Dealer</div>' +
       '<div class="row-cards player-row">' + pCards + '</div>' +
-      '<div class="hand-lbl">' + (ui.dealt ? (ui.retry ? '<span class="pill">Wiederholung</span>' : '') + h.label : '') + '</div></div></div>' + panel +
-      (speed ? '' : '<button class="fab" data-a="help" aria-label="Strategie-Übersicht öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="' + ICON.help + '"/></svg></button>');
+      '<div class="hand-lbl">' + (ui.dealt ? (ui.retry ? '<span class="pill">Wiederholung</span>' : '') + h.label : '') + '</div></div>' +
+      (speed ? '' : '<button class="fab" data-a="help" aria-label="Strategie-Übersicht öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="' + ICON.help + '"/></svg></button>') + '</div>' + panel;
   }
 
   /* ---------- Tabellen ---------- */

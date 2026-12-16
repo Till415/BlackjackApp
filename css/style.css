@@ -2,9 +2,10 @@
   --bg:#2A2D3A; --bg2:#343847; --bg3:#3E4254; --line:#4A4E60; --text:#F2F2F5; --muted:#B9BCCB;
   --green:#5FA575; --green-l:#A8DDB9; --green-t:#7CC496; --dark-on-l:#12261A;
   --H:#4E9A68; --ST:#D9A066; --D:#C95454; --SP:#1E2029; --nodata:#4A4D5C;
-  --card-w:clamp(78px, 12vh, 100px); --card-h:calc(var(--card-w) * 1.42);
+  --card-w:clamp(78px, calc(var(--vh) * 12), 100px); --card-h:calc(var(--card-w) * 1.42);
   --dcard-w:calc(var(--card-w) * 0.86); --dcard-h:calc(var(--dcard-w) * 1.42);
-  --panel-h:clamp(260px, 33vh, 300px);
+  --panel-h:clamp(250px, calc(var(--vh) * 31), 290px);
+  --vh:1vh; --H:100vh;
   --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -12,7 +13,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font-family:inherit;cursor:pointer;color:inherit}
-#app{position:fixed;inset:0;overflow:hidden}
+#app{position:fixed;top:0;left:0;right:0;height:var(--H);overflow:hidden}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
 .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 20px) 20px 24px;min-height:0}
 .scroll::-webkit-scrollbar{display:none}
@@ -65,7 +66,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 
 /* Training */
 
-.felt{flex:1;display:flex;flex-direction:column;min-height:0;
+.felt{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;
   background:radial-gradient(ellipse at 50% 35%,#4E8B67 0%,#35614D 70%,#2E5544 100%);
   border-radius:0 0 50% 50%/0 0 48px 48px;padding:calc(var(--st) + 14px) 20px 22px}
 .topbar{display:flex;align-items:center;justify-content:space-between}
@@ -80,7 +81,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .table-area{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
 .row-cards{display:flex;justify-content:center;align-items:center;gap:16px}
 .dealer-lbl{text-align:center;margin-top:8px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#CFE6D7}
-.player-row{margin-top:clamp(16px,4vh,36px)}
+.player-row{margin-top:clamp(16px,calc(var(--vh) * 4),36px)}
 .card{position:relative;width:var(--card-w);height:var(--card-h);border-radius:10px;background:#fff;color:#1A1A1A;
   box-shadow:0 4px 12px rgba(0,0,0,.3);flex:none}
 .card.dealer{width:var(--dcard-w);height:var(--dcard-h);border-radius:9px}
@@ -99,16 +100,15 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 @keyframes backHide{0%,49.9%{opacity:1}50%,100%{opacity:0}}
 .hand-lbl{text-align:center;margin-top:12px;font-size:20px;font-weight:700;min-height:26px}
 .panel{height:calc(var(--panel-h) + var(--sb));padding:20px 24px calc(var(--sb) + 20px);display:flex;flex-direction:column}
-.deal-panel{align-items:center;justify-content:space-between;padding-top:34px}
+.deal-panel{align-items:center;justify-content:space-between;padding-top:34px;padding-bottom:calc(var(--sb) + 8px)}
 .deal-panel p{margin:0;font-size:19px;line-height:1.4;text-align:center;color:#DADCE5}
 .btn-big{height:72px;padding:0 48px;border-radius:36px;border:none;background:var(--green);color:#fff;font-size:26px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .btn-big:active,.act:active{filter:brightness(1.12);transform:scale(.98)}
-.actions{gap:16px;justify-content:center;padding-top:12px}
+.actions{gap:16px;justify-content:flex-end;padding-top:12px;padding-bottom:calc(var(--sb) + 8px)}
 .act-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.act-row.sm{margin:0 52px}
 .act{border:none;border-radius:48px;background:var(--green);color:#fff;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.35)}
-.act.big{height:clamp(76px,11vh,96px);font-size:26px}
-.act.small{height:60px;font-size:18px;font-weight:700;background:transparent;border:2px solid var(--green);box-shadow:none}
+.act.big,.act.small{height:clamp(72px,calc(var(--vh) * 10),88px);font-size:26px}
+.act.small{font-weight:800;background:transparent;border:2px solid var(--green);box-shadow:none}
 .act:disabled{opacity:.3}
 .feedback{gap:10px;padding-top:16px}
 .feedback.ok{background:#4E9A68}
@@ -119,7 +119,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .why{background:rgba(0,0,0,.18);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;overflow-y:auto;min-height:0}
 .why b{display:block;margin-bottom:4px}
 .btn-next{margin-top:auto;align-self:center;height:56px;padding:0 40px;border-radius:28px;border:none;background:var(--bg);color:#fff;font-size:19px;font-weight:800;flex:none}
-.fab{position:absolute;right:18px;bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:22px;border:none;background:var(--bg3);color:#E6E7EE;
+.fab{position:absolute;right:20px;top:calc(var(--st) + 72px);width:44px;height:44px;border-radius:22px;border:none;background:rgba(255,255,255,.18);color:#fff;
   display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
@@ -190,7 +190,7 @@ h1{font-size:26px;font-weight:800;margin:0}
 .info .edit-box{padding:8px 10px;gap:8px;height:100%}
 .info .pick button{height:40px}
 .btn-outline.sm{height:32px;font-size:13px;align-self:flex-start}
-.tbl.fit{--ch:clamp(15px, calc((100dvh - 520px) / 13 - 2px), 24px);padding:8px 8px 10px}
+.tbl.fit{--ch:clamp(15px, calc((var(--H) - 520px) / 13 - 2px), 24px);padding:8px 8px 10px}
 .tbl.fit .dl{margin-bottom:2px;font-size:14px}
 .tbl.fit .cell{height:var(--ch)}
 .legend.row4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -210,7 +210,7 @@ h1{font-size:26px;font-weight:800;margin:0}
 .feedback.franzi .fb-head b{font-size:36px}
 .reset-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0;font-size:13px;color:var(--muted)}
 .reset-row .btn-outline.sm{align-self:auto}
-.tbl.fit.has-edits{--ch:clamp(14px, calc((100dvh - 560px) / 13 - 2px), 24px)}
+.tbl.fit.has-edits{--ch:clamp(14px, calc((var(--H) - 560px) / 13 - 2px), 24px)}
 .feedback{margin-top:8px;border-radius:50% 50% 0 0/30px 30px 0 0;padding-top:24px}
 .feedback{height:calc(var(--panel-h) + var(--sb) - 8px);animation:fbIn .18s ease-out both}
 @keyframes fbIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
