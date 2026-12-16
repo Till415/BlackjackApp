@@ -1,5 +1,5 @@
 /* Offline-Cache. Lädt nur die eigenen Dateien der App, sonst nichts. */
-var CACHE = 'bjt-v5';
+var CACHE = 'bjt-v6';
 var FILES = ['./', './index.html', './css/style.css', './js/strategy.js', './js/app.js',
   './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', function (e) {

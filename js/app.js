@@ -17,7 +17,7 @@
   var KEY = 'bjt.v1';
 
   /* ---------- Speicher: nur Zähler, kein Handverlauf -> feste Größe ---------- */
-  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, family: true, speedBests: {}, speedSec: 3, retry: true }; }
+  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, family: true, speedBests: {}, speedSec: 3, retry: true, retryN: 3 }; }
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY));
@@ -194,7 +194,9 @@
       '<div class="li"><span>Franzi-Modus</span><button class="toggle' + (D.franzi ? ' on' : '') + '" data-a="toggleFranzi" aria-label="Franzi-Modus" aria-pressed="' + D.franzi + '"></button></div>' +
       '<div class="li"><span>Entwickler Modus</span><button class="toggle' + (!D.family ? ' on' : '') + '" data-a="toggleFamily" aria-label="Entwickler Modus" aria-pressed="' + !D.family + '"></button></div>' +
       '<div class="li"><span>Erklärung nach jeder Hand</span><button class="toggle' + (D.explain ? ' on' : '') + '" data-a="toggleExplain" aria-label="Erklärung nach jeder Hand" aria-pressed="' + D.explain + '"></button></div>' +
-      '<div class="li"><span>Fehler wiederholen<small class="sub">Falsche Hände kommen 3 Hände später erneut</small></span><button class="toggle' + (D.retry ? ' on' : '') + '" data-a="toggleRetry" aria-label="Fehler wiederholen" aria-pressed="' + D.retry + '"></button></div>' +
+      '<div class="li"><span>Fehler wiederholen<small class="sub">Falsche Hände kommen später erneut</small></span><button class="toggle' + (D.retry ? ' on' : '') + '" data-a="toggleRetry" aria-label="Fehler wiederholen" aria-pressed="' + D.retry + '"></button></div>' +
+      '<div class="li col-li"><div class="li-row"><span>Fehler kommen wieder nach</span><b id="retryVal">' + D.retryN + ' Händen</b></div>' +
+      '<input type="range" class="range" min="3" max="10" step="1" value="' + D.retryN + '" data-in="retryN" aria-label="Fehler kommen wieder nach so vielen Händen"></div>' +
       '</div><h3 class="sect">Spielmodi</h3><div class="list">' +
       '<div class="li col-li"><div class="li-row"><span>Speed: Zeit bis Game Over<small class="sub">(gilt auch für den Rekord)</small></span><b id="speedVal">' + D.speedSec + ' s</b></div>' +
       '<input type="range" class="range" min="2" max="10" step="1" value="' + D.speedSec + '" data-in="speedSec" aria-label="Sekunden bis Game Over"></div>' +
@@ -273,7 +275,7 @@
       if (ui.mode === 'all') { if (ok) { D.streak++; if (D.streak > D.best) D.best = D.streak; } else D.streak = 0; }
       ui.st++; if (ok) ui.sc++;
       ui.answer = { ok: ok, right: right, why: BJ.explain(ui.hand, right, D.edits) };
-      if (!ok && D.retry) ui.queue.push({ hand: ui.hand, due: ui.count + 3 });
+      if (!ok && D.retry) ui.queue.push({ hand: ui.hand, due: ui.count + D.retryN });
       save();
     },
     help: function () { ui.screen = 'help'; ui.anim = 'anim-r'; },
@@ -294,7 +296,7 @@
     },
     reset: function () {
       if (!ui.confirmReset) { ui.confirmReset = true; return; }
-      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, family: D.family, retry: D.retry, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.family = keep.family; D.retry = keep.retry; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
+      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, family: D.family, retry: D.retry, retryN: D.retryN, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.family = keep.family; D.retry = keep.retry; D.retryN = keep.retryN; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
       ui.confirmReset = false; save();
     },
     toggleExplain: function () { D.explain = !D.explain; save(); },
@@ -318,6 +320,10 @@
     if (t.getAttribute('data-in') === 'speedSec') {
       D.speedSec = Math.min(10, Math.max(2, parseInt(t.value, 10) || 3)); save();
       var v = document.getElementById('speedVal'); if (v) v.textContent = D.speedSec + ' s';
+    }
+    if (t.getAttribute('data-in') === 'retryN') {
+      D.retryN = Math.min(10, Math.max(3, parseInt(t.value, 10) || 3)); save();
+      var w = document.getElementById('retryVal'); if (w) w.textContent = D.retryN + ' Händen';
     }
   });
 
