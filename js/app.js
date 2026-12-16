@@ -3,13 +3,9 @@
   'use strict';
   var BJ = window.BJ;
 
-  // iOS-Homescreen-App: Höhe selbst setzen, weil iOS dort den Bildschirm um die Statusleiste zu kurz meldet.
+  // Sichtbare Höhe als CSS-Variable (für Karten- und Tabellengrößen).
   function fitHeight() {
     var h = window.innerHeight;
-    if (window.navigator.standalone === true) {
-      var sh = Math.max(window.screen.width, window.screen.height);
-      if (sh > h) h = sh;
-    }
     var r = document.documentElement.style;
     r.setProperty('--H', h + 'px');
     r.setProperty('--vh', (h / 100) + 'px');
