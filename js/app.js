@@ -7,7 +7,7 @@
   function fitHeight() {
     var h = window.innerHeight;
     var r = document.documentElement.style;
-    r.setProperty('--H', h + 'px');
+    r.setProperty('--appH', h + 'px');
     r.setProperty('--vh', (h / 100) + 'px');
   }
   fitHeight();
@@ -17,7 +17,7 @@
   var KEY = 'bjt.v1';
 
   /* ---------- Speicher: nur Zähler, kein Handverlauf -> feste Größe ---------- */
-  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, family: true, speedBests: {}, speedSec: 3, retry: true, retryN: 3 }; }
+  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3 }; }
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY));
@@ -63,7 +63,7 @@
       '<button class="tile-main" data-a="start" data-x="all"><span><span class="t-title">Training</span><span class="t-sub">Alle Hände, starte hier</span></span>' + chev() + '</button>' +
       '<div class="grid2">' + modes.map(function (m) {
         return '<button class="tile" data-a="start" data-x="' + m[0] + '">' + (m[3] ? '<span class="mcs" aria-hidden="true">' + m[3].map(function (c) {
-          return '<span class="mc' + (c[1] === '♥' || c[1] === '♦' ? ' red' : '') + '">' + c[0] + '<i>' + (c[0] === 'A' && !D.family ? '🍑' : c[1]) + '</i></span>';
+          return '<span class="mc' + (c[1] === '♥' || c[1] === '♦' ? ' red' : '') + '">' + c[0] + '<i>' + c[1] + '</i></span>';
         }).join('') + '</span>' : '') + '<b>' + m[1] + '</b><small>' + m[2] + '</small></button>';
       }).join('') + '</div>' +
       '<div class="row-sp"><button class="tile-speed" data-a="start" data-x="speed"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7.5"/><path d="M12 14V10.5M10 3h4M18.5 7.5l1.5-1.5"/></svg><b>Speed</b><small>Rekord</small><strong>' + sBest() + '</strong></button>' +
@@ -80,7 +80,7 @@
   /* ---------- Training ---------- */
   function cardHTML(c, dealer) {
     return '<div class="card' + (dealer ? ' dealer' : '') + (c.red ? ' red' : '') + (ui.flip ? ' flip' : '') + '">' +
-      '<span class="rk">' + c.rank + '</span><span class="st">' + (!D.family && c.rank === 'A' ? '🍑' : !D.family && c.rank === 'K' ? '🍆' : c.suit) + '</span><span class="ct">' + c.suit + '</span><span class="bk"></span></div>';
+      '<span class="rk">' + c.rank + '</span><span class="st">' + c.suit + '</span><span class="ct">' + c.suit + '</span><span class="bk"></span></div>';
   }
   function training() {
     var h = ui.hand, pct = ui.st ? Math.round(100 * ui.sc / ui.st) + ' %' : '–';
@@ -172,13 +172,13 @@
         var s = D.stats[BJ.cellKey(t, r, col)];
         if (!s || !s[1]) return '<div class="cell nd">–</div>';
         var p = Math.round(100 * s[0] / s[1]);
-        return '<div class="cell ' + (p >= 80 ? 'H' : p >= 50 ? 'ST' : 'D') + '">' + p + '</div>';
+        return '<div class="cell ' + (p >= 80 ? 'good' : p >= 50 ? 'ST' : 'D') + '">' + p + '</div>';
       }).join('') + '</div>';
     }).join('');
     return '<div class="scroll"><div class="col"><h1>Stärken &amp; Schwächen</h1>' + seg(t, 'stab') +
       '<p class="desc">Trefferquote in Prozent für jede Kombination aus deiner Hand und der Dealerkarte. Rote Felder übst du gezielt im Modus „Schwächste Hände“.</p>' +
       '<div class="tbl"><div class="dl">Dealer</div>' + head('<div></div>') + rows + '</div>' +
-      '<div class="legend"><div><span class="cell nd">%</span>Keine Daten</div><div><span class="cell H">%</span>Sehr gut</div>' +
+      '<div class="legend"><div><span class="cell nd">%</span>Keine Daten</div><div><span class="cell good">%</span>Sehr gut</div>' +
       '<div><span class="cell ST">%</span>Okay</div><div><span class="cell D">%</span>Schwach</div></div></div></div>';
   }
   function help() {
@@ -192,7 +192,6 @@
       '<div class="li"><span>Dealer bei Soft 17</span><span>Zieht (H17)</span></div>' +
       '<div class="li"><span>Surrender</span><span>Nein</span></div>' +
       '<div class="li"><span>Franzi-Modus</span><button class="toggle' + (D.franzi ? ' on' : '') + '" data-a="toggleFranzi" aria-label="Franzi-Modus" aria-pressed="' + D.franzi + '"></button></div>' +
-      '<div class="li"><span>Entwickler Modus</span><button class="toggle' + (!D.family ? ' on' : '') + '" data-a="toggleFamily" aria-label="Entwickler Modus" aria-pressed="' + !D.family + '"></button></div>' +
       '<div class="li"><span>Erklärung nach jeder Hand</span><button class="toggle' + (D.explain ? ' on' : '') + '" data-a="toggleExplain" aria-label="Erklärung nach jeder Hand" aria-pressed="' + D.explain + '"></button></div>' +
       '<div class="li"><span>Fehler wiederholen<small class="sub">Falsche Hände kommen später erneut</small></span><button class="toggle' + (D.retry ? ' on' : '') + '" data-a="toggleRetry" aria-label="Fehler wiederholen" aria-pressed="' + D.retry + '"></button></div>' +
       '<div class="li col-li"><div class="li-row"><span>Fehler kommen wieder nach</span><b id="retryVal">' + D.retryN + ' Händen</b></div>' +
@@ -296,12 +295,11 @@
     },
     reset: function () {
       if (!ui.confirmReset) { ui.confirmReset = true; return; }
-      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, family: D.family, retry: D.retry, retryN: D.retryN, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.family = keep.family; D.retry = keep.retry; D.retryN = keep.retryN; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
+      var keep = { edits: D.edits, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
       ui.confirmReset = false; save();
     },
     toggleExplain: function () { D.explain = !D.explain; save(); },
     toggleFranzi: function () { D.franzi = !D.franzi; save(); },
-    toggleFamily: function () { D.family = !D.family; save(); },
     toggleRetry: function () { D.retry = !D.retry; save(); }
   };
 
