@@ -57,7 +57,8 @@
   /* Regel: 'H17' (Dealer zieht auf Soft 17, meist USA) oder 'S17' (Dealer steht, meist Europa).
      Die Grundtabelle ist H17; bei S17 ändern sich laut BJA-Chart diese Felder. */
   var RULE = 'H17';
-  var S17_DIFF = { 'hard|11|A': 'H', 'soft|A,7|2': 'ST', 'soft|A,7|A': 'ST', 'soft|A,8|6': 'ST' };
+  /* A,7 gegen A bleibt bei S17 Hit (6 Decks; Stehen wäre nur bei 1 bis 2 Decks besser) */
+  var S17_DIFF = { 'hard|11|A': 'H', 'soft|A,7|2': 'ST', 'soft|A,8|6': 'ST' };
   /* Ohne verdeckte Karte (ENHC, meist Europa): Bei Dealer-Blackjack sind auch Double- und
      Split-Einsätze verloren. Laut Wattenberger (Modern Blackjack) dann Hit statt Double/Split: */
   var ENHC = false;

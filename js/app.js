@@ -17,7 +17,7 @@
   var KEY = 'bjt.v1';
 
   /* ---------- Speicher: nur Zähler, kein Handverlauf -> feste Größe ---------- */
-  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3, ccPace: 10, ccSpots: 1, ccVar: 'quick', ccQuickN: 20, ccRoundsN: 3, decks: 6, halfDecks: false, surr: false, rules: 'H17', bay: false, editsS17: {}, fpHands: 20, ccRounds: 0, ccOk: 0, tcRounds: 0, tcOk: 0, dvN: 0, dvOk: 0, fpN: 0, fpOk: 0 }; }
+  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3, ccPace: 10, ccSpots: 1, ccVar: 'quick', ccQuickN: 20, ccRoundsN: 3, decks: 6, halfDecks: false, surr: false, rules: 'H17', bay: false, autoNext: true, editsS17: {}, fpHands: 20, ccRounds: 0, ccOk: 0, tcRounds: 0, tcOk: 0, dvN: 0, dvOk: 0, fpN: 0, fpOk: 0 }; }
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY));
@@ -124,7 +124,7 @@
       panel = '<div class="panel feedback ' + (a.ok ? 'ok' : 'bad') + '"><div class="fb-head"><b>' + (a.ok ? 'RICHTIG' : 'FALSCH') + '</b><span>' +
         (a.ok ? ACT[a.right] + ' ist laut Tabelle richtig.' : 'Richtig wäre: ' + ACT[a.right]) + '</span></div>' +
         (D.explain ? '<div class="why"><b>Warum?</b>' + esc(a.why) + '</div>' : '') +
-        '<button class="btn-next" data-a="next">Nächste Hand</button></div>';
+        '<button class="btn-next' + (a.auto ? ' auto' : '') + '" data-a="next">Nächste Hand</button></div>';
     }
     return '<div class="felt"><div class="topbar">' +
       '<button class="round" data-a="home" aria-label="Zurück zur Startseite">' + svg(ICON.back) + '</button>' +
@@ -236,6 +236,7 @@
         '<small class="sub rules-sub">USA: Der Dealer zieht bei Soft 17 (z. B. Ass + 6) und schaut bei A oder 10 nach Blackjack. Europa: Er steht bei Soft 17 und hat keine verdeckte Karte.</small></div>' +
       '<div class="li"><span>Late Surrender<small class="sub">Für Deviations und Free Play</small></span><button class="toggle' + (D.surr ? ' on' : '') + '" data-a="toggleSurr" aria-label="Late Surrender" aria-pressed="' + D.surr + '"></button></div>' +
       '<div class="li"><span>Franzi-Modus<small class="sub">Ohne Beschreibung der Hand</small></span><button class="toggle' + (D.franzi ? ' on' : '') + '" data-a="toggleFranzi" aria-label="Franzi-Modus" aria-pressed="' + D.franzi + '"></button></div>' +
+      '<div class="li"><span>Nächste Hand automatisch<small class="sub">Nach 1 Sekunde. Aus: weiter per Knopf</small></span><button class="toggle' + (D.autoNext ? ' on' : '') + '" data-a="toggleAuto" aria-label="Nächste Hand automatisch" aria-pressed="' + D.autoNext + '"></button></div>' +
       '<div class="li"><span>Erklärung nach jeder Hand</span><button class="toggle' + (D.explain ? ' on' : '') + '" data-a="toggleExplain" aria-label="Erklärung nach jeder Hand" aria-pressed="' + D.explain + '"></button></div>' +
       '<div class="li"><span>Fehler wiederholen<small class="sub">Falsche Hände kommen später erneut</small></span><button class="toggle' + (D.retry ? ' on' : '') + '" data-a="toggleRetry" aria-label="Fehler wiederholen" aria-pressed="' + D.retry + '"></button></div>' +
       '<div class="li col-li"><div class="li-row"><span>Fehler kommen wieder nach</span><b id="retryVal">' + D.retryN + ' Händen</b></div>' +
@@ -891,6 +892,13 @@
       ui.answer = { ok: ok, right: right, why: BJ.explain(ui.hand, right, E()) };
       if (!ok && D.retry) ui.queue.push({ hand: ui.hand, due: ui.count + D.retryN });
       save();
+      /* Standard: nach 1 Sekunde automatisch die nächste Hand (abschaltbar in den Einstellungen) */
+      if (D.autoNext) {
+        var ans = ui.answer; ans.auto = true;
+        setTimeout(function () {
+          if (ui.screen === 'training' && ui.answer === ans && !ui.viewLast) { newHand(); render(); }
+        }, 1000);
+      }
     },
     help: function () { ui.screen = 'help'; ui.anim = 'anim-r'; },
     lastHand: function () { if (ui.last) { ui.viewLast = true; ui.flip = false; } },
@@ -1023,12 +1031,13 @@
     },
     reset: function () {
       if (!ui.confirmReset) { ui.confirmReset = true; return; }
-      var keep = { edits: D.edits, editsS17: D.editsS17, rules: D.rules, bay: D.bay, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, ccPace: D.ccPace, ccSpots: D.ccSpots, ccVar: D.ccVar, ccQuickN: D.ccQuickN, ccRoundsN: D.ccRoundsN, decks: D.decks, halfDecks: D.halfDecks, surr: D.surr, fpHands: D.fpHands, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.editsS17 = keep.editsS17; D.rules = keep.rules; D.bay = keep.bay; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.ccPace = keep.ccPace; D.ccSpots = keep.ccSpots; D.ccVar = keep.ccVar; D.ccQuickN = keep.ccQuickN; D.ccRoundsN = keep.ccRoundsN; D.decks = keep.decks; D.halfDecks = keep.halfDecks; D.surr = keep.surr; D.fpHands = keep.fpHands; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
+      var keep = { edits: D.edits, editsS17: D.editsS17, rules: D.rules, bay: D.bay, autoNext: D.autoNext, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, ccPace: D.ccPace, ccSpots: D.ccSpots, ccVar: D.ccVar, ccQuickN: D.ccQuickN, ccRoundsN: D.ccRoundsN, decks: D.decks, halfDecks: D.halfDecks, surr: D.surr, fpHands: D.fpHands, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.editsS17 = keep.editsS17; D.rules = keep.rules; D.bay = keep.bay; D.autoNext = keep.autoNext; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.ccPace = keep.ccPace; D.ccSpots = keep.ccSpots; D.ccVar = keep.ccVar; D.ccQuickN = keep.ccQuickN; D.ccRoundsN = keep.ccRoundsN; D.decks = keep.decks; D.halfDecks = keep.halfDecks; D.surr = keep.surr; D.fpHands = keep.fpHands; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
       ui.confirmReset = false; save();
     },
     toggleExplain: function () { D.explain = !D.explain; save(); },
     toggleFranzi: function () { D.franzi = !D.franzi; save(); },
-    toggleRetry: function () { D.retry = !D.retry; save(); }
+    toggleRetry: function () { D.retry = !D.retry; save(); },
+    toggleAuto: function () { D.autoNext = !D.autoNext; save(); }
   };
 
   document.addEventListener('click', function (e) {
