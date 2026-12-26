@@ -17,7 +17,7 @@
   var KEY = 'bjt.v1';
 
   /* ---------- Speicher: nur Zähler, kein Handverlauf -> feste Größe ---------- */
-  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3, ccPace: 10, ccSpots: 1, ccVar: 'quick', ccQuickN: 20, ccRoundsN: 3, decks: 6, halfDecks: false, surr: false, rules: 'H17', editsS17: {}, fpHands: 20, ccRounds: 0, ccOk: 0, tcRounds: 0, tcOk: 0, dvN: 0, dvOk: 0, fpN: 0, fpOk: 0 }; }
+  function fresh() { return { v: 1, stats: {}, hands: 0, correct: 0, streak: 0, best: 0, edits: {}, explain: true, franzi: false, speedBests: {}, speedSec: 3, retry: true, retryN: 3, ccPace: 10, ccSpots: 1, ccVar: 'quick', ccQuickN: 20, ccRoundsN: 3, decks: 6, halfDecks: false, surr: false, rules: 'H17', bay: false, editsS17: {}, fpHands: 20, ccRounds: 0, ccOk: 0, tcRounds: 0, tcOk: 0, dvN: 0, dvOk: 0, fpN: 0, fpOk: 0 }; }
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY));
@@ -28,7 +28,9 @@
   var D = load();
   /* Europa (S17) heißt hier immer auch: keine verdeckte Karte (ENHC), USA (H17): Dealer mit Peek */
   function enhc() { return D.rules === 'S17'; }
-  BJ.setRules(D.rules, enhc());
+  /* Bayerische Spielbanken: Europa-Regeln + Verdoppeln nur auf 9, 10, 11 */
+  function applyRules() { if (D.rules !== 'S17') D.bay = false; BJ.setRules(D.rules, enhc(), D.bay); }
+  applyRules();
   /* Eigene Tabellen-Änderungen getrennt je Regel (H17 / S17) */
   function E() { return D.rules === 'S17' ? D.editsS17 : D.edits; }
   if (D.speedBest) { if (!D.speedBests['3'] || D.speedBests['3'] < D.speedBest) D.speedBests['3'] = D.speedBest; delete D.speedBest; }
@@ -45,6 +47,12 @@
     soft: 'Soft Hands haben ein Ass, das als 11 zählt und dich vor dem Überkaufen schützt. Sei nicht zu passiv: Nutze die Flexibilität, um mutig zu verdoppeln oder zu ziehen.',
     pairs: 'Bei zwei gleichen Karten darfst du teilen. Teile nie Zehner, denn 20 ist zu stark. Asse und Achten teilst du immer, so werden aus einer schwierigen Hand zwei Chancen.'
   };
+  /* Erklärtext je nach Regeln (Europa ohne verdeckte Karte, Bayern ohne Soft-Doubles) */
+  function tabText(t) {
+    if (t === 'soft' && D.bay) return 'Soft Hands haben ein Ass, das als 11 zählt und dich vor dem Überkaufen schützt. In Bayern darfst du sie nicht verdoppeln: Bis A,6 ziehst du, ab A,7 bleibst du meistens stehen.';
+    if (t === 'pairs' && enhc()) return 'Bei zwei gleichen Karten darfst du teilen. Teile nie Zehner, denn 20 ist zu stark. Ohne verdeckte Karte teilst du Achten nicht gegen 10 und A und Asse nicht gegen A, weil ein Dealer-Blackjack sonst beide Einsätze nimmt.';
+    return TEXT[t];
+  }
   var TABS = [['hard', 'Hard'], ['soft', 'Soft'], ['pairs', 'Paare']];
   var ICON = {
     home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -110,7 +118,7 @@
     } else if (!ui.answer) {
       var pair = h.cell.cat === 'pairs';
       panel = '<div class="panel actions">' + (speed ? '<div class="timer t' + D.speedSec + '"><i></i></div>' : '') + '<div class="act-row"><button class="act big" data-a="act" data-x="H">Hit</button><button class="act big" data-a="act" data-x="ST">Stand</button></div>' +
-        '<div class="act-row sm"><button class="act small" data-a="act" data-x="SP"' + (pair ? '' : ' disabled') + '>Split</button><button class="act small" data-a="act" data-x="D">Double</button></div></div>';
+        '<div class="act-row sm"><button class="act small" data-a="act" data-x="SP"' + (pair ? '' : ' disabled') + '>Split</button><button class="act small" data-a="act" data-x="D"' + (BJ.dblOk(h.cell.cat, h.cell.row) ? '' : ' disabled') + '>Double</button></div></div>';
     } else {
       var a = ui.answer;
       panel = '<div class="panel feedback ' + (a.ok ? 'ok' : 'bad') + '"><div class="fb-head"><b>' + (a.ok ? 'RICHTIG' : 'FALSCH') + '</b><span>' +
@@ -177,18 +185,19 @@
   }
   function strategy() {
     var t = ui.tab, info, edited = Object.keys(E()).length;
-    if (!ui.editing) info = '<p class="desc">' + TEXT[t] + '</p>';
+    if (!ui.editing) info = '<p class="desc">' + tabText(t) + '</p>';
     else if (ui.sel) {
       var p = ui.sel.split('|'), cur = BJ.action(p[0], p[1], p[2], E());
       info = '<div class="edit-box"><p>' + p[1] + ' gegen ' + p[2] + ' <span class="hint">(Standard: ' + ACT[BJ.action(p[0], p[1], p[2], {})] + ')</span></p><div class="pick">' +
         ['H', 'ST', 'D', 'SP'].map(function (a) {
-          return '<button class="' + a + (a === cur ? ' cur' : '') + '" data-a="set" data-x="' + a + '"' + (a === 'SP' && p[0] !== 'pairs' ? ' disabled' : '') + '>' + ACT[a] + '</button>';
+          return '<button class="' + a + (a === cur ? ' cur' : '') + '" data-a="set" data-x="' + a + '"' + ((a === 'SP' && p[0] !== 'pairs') || (a === 'D' && !BJ.dblOk(p[0], p[1])) ? ' disabled' : '') + '>' + ACT[a] + '</button>';
         }).join('') + '</div></div>';
     } else {
       info = '<p class="desc">Tippe auf ein Feld, um Hit, Stand, Double oder Split festzulegen. Geänderte Felder sind weiß umrandet.</p>';
     }
     return '<div class="scroll fixed"><div class="col tight">' +
-      '<div class="title-row"><h1>Strategie-Tabelle <small class="rule-tag">' + (enhc() ? 'Europa · S17' : 'USA · H17') + '</small></h1><button class="btn-outline" data-a="edit">' + (ui.editing ? 'Fertig' : 'Bearbeiten') + '</button></div>' +
+      '<div class="title-row"><h1>Strategie-Tabelle <small class="rule-tag">' + (D.bay ? 'Bayern' : enhc() ? 'Europa · S17' : 'USA · H17') + '</small></h1><button class="btn-outline" data-a="edit">' + (ui.editing ? 'Fertig' : 'Bearbeiten') + '</button></div>' +
+      '<div class="bay-row"><span>Bayerische Spielbanken<small>Europa-Regeln, Verdoppeln nur auf 9, 10, 11</small></span><button class="toggle' + (D.bay ? ' on' : '') + '" data-a="toggleBay" aria-label="Bayerische Spielbanken" aria-pressed="' + D.bay + '"></button></div>' +
       seg(t, 'tab') + '<div class="info">' + info + '</div>' +
       (edited ? '<div class="reset-row"><span>' + edited + (edited === 1 ? ' Feld' : ' Felder') + ' geändert</span><button class="btn-outline sm' + (ui.confirmTable ? ' warn' : '') + '" data-a="resetTable">' + (ui.confirmTable ? 'Wirklich zurücksetzen?' : 'Auf Standard zurücksetzen') + '</button></div>' : '') +
       '<div class="tbl fit' + (edited ? ' has-edits' : '') + (ui.editing ? ' editing' : '') + '"><div class="dl">Dealer</div>' + head('<div></div>') + stratRows(t, ui.editing) + '</div>' +
@@ -601,7 +610,7 @@
       legend('small dv-leg') +
       '<p class="tip dv-tip">SUR heißt aufgeben: Du bekommst den halben Einsatz zurück.</p>' +
       '<h3 class="sect dv-sect">Alle Abweichungen im Detail</h3>' + list +
-      '<p class="desc dv-foot">Hi-Lo, ' + (D.rules === 'S17' ? 'Dealer steht auf Soft 17 (S17)' : 'Dealer zieht auf Soft 17 (H17)') + ', ' + (enhc() ? 'ohne verdeckte Karte (ENHC), ' : '') + 'Verdoppeln nach Teilen erlaubt, ' + (D.surr ? 'mit' : 'ohne') + ' Late Surrender. Werte nach dem ' + D.rules + '-Chart von Blackjack Apprenticeship.' +
+      '<p class="desc dv-foot">Hi-Lo, ' + (D.rules === 'S17' ? 'Dealer steht auf Soft 17 (S17)' : 'Dealer zieht auf Soft 17 (H17)') + ', ' + (enhc() ? 'ohne verdeckte Karte (ENHC), ' : '') + (D.bay ? 'Verdoppeln nur auf 9 bis 11 (Bayerische Spielbanken), ' : '') + 'Verdoppeln nach Teilen erlaubt, ' + (D.surr ? 'mit' : 'ohne') + ' Late Surrender. Werte nach dem ' + D.rules + '-Chart von Blackjack Apprenticeship.' +
         (enhc() ? ' Ohne verdeckte Karte gibt es für 10 gegen 10, 10 gegen A und 11 gegen 10 und A keine geprüften Indexwerte, deshalb stehen dort keine.' : '') + '</p>';
   }
 
@@ -670,7 +679,7 @@
     if (v.phase === 'ins') {
       panel = '<div class="panel actions"><p class="ins-q">Der Dealer zeigt ein Ass. Insurance?</p><div class="act-row"><button class="act big" data-a="dvIns" data-x="1">Ja</button><button class="act big" data-a="dvIns" data-x="0">Nein</button></div></div>';
     } else if (v.phase === 'play') {
-      panel = actPanel('dvAct', { split: h.cell.cat === 'pairs', dbl: true, surr: D.surr, surOk: true });
+      panel = actPanel('dvAct', { split: h.cell.cat === 'pairs', dbl: BJ.canDbl(h.player), surr: D.surr, surOk: true });
     } else {
       var f = v.fb;
       panel = '<div class="panel feedback ' + (f.ok ? 'ok' : 'bad') + '"><div class="fb-head"><b>' + (f.ok ? 'RICHTIG' : 'FALSCH') + '</b><span>' + f.head + '</span></div>' +
@@ -743,7 +752,7 @@
   function fpOpts(h) {
     var f = ui.fp, cs = cardsOf(h), two = cs.length === 2;
     return { canSplit: two && BJ.value(cs[0].rank) === BJ.value(cs[1].rank) && f.hands.length < 4,
-      canDouble: two, canSurr: D.surr && two && f.hands.length === 1 && !h.fromSplit };
+      canDouble: two && BJ.canDbl(cs), canSurr: D.surr && two && f.hands.length === 1 && !h.fromSplit };
   }
   function fpApply(a) {
     var f = ui.fp, h = f.hands[f.cur];
@@ -905,6 +914,7 @@
       var v = ui.dv, t = v.task, h = t.hand; if (v.phase !== 'play') return;
       if (a === 'SP' && h.cell.cat !== 'pairs') return;
       if (a === 'SUR' && !D.surr) return;
+      if (a === 'D' && !BJ.canDbl(h.player)) return;
       var res = BJ.decide(h.player, h.dealer.rank, t.tc, t.rc, { canSplit: true, canDouble: true, canSurr: D.surr }, E());
       var ok = a === res.act; dvRecord(ok);
       if (!ok && D.retry && !t.queued) { t.queued = true; ui.dvQueue.push({ task: t, due: ui.dvCount + D.retryN }); }
@@ -989,11 +999,12 @@
       var kv = v.split(':'), k = kv[0], x = kv[1];
       if (k === 'ccSpots' || k === 'decks' || k === 'ccQuickN' || k === 'fpHands') D[k] = parseInt(x, 10);
       else if (k === 'ccVar') D.ccVar = x;
-      else if (k === 'rules') { D.rules = x === 'S17' ? 'S17' : 'H17'; BJ.setRules(D.rules, enhc()); }
+      else if (k === 'rules') { D.rules = x === 'S17' ? 'S17' : 'H17'; applyRules(); }
       save();
     },
     toggleHalf: function () { D.halfDecks = !D.halfDecks; save(); },
     toggleSurr: function () { D.surr = !D.surr; save(); },
+    toggleBay: function () { D.bay = !D.bay; if (D.bay) D.rules = 'S17'; applyRules(); ui.sel = null; save(); },
     infoTab: function (t) { ui.infoTab = t; },
     closeHelp: function () { ui.screen = 'training'; ui.anim = 'anim-l'; },
     nav: function (s) { ui.screen = s; ui.editing = false; ui.sel = null; ui.confirmReset = false; },
@@ -1012,7 +1023,7 @@
     },
     reset: function () {
       if (!ui.confirmReset) { ui.confirmReset = true; return; }
-      var keep = { edits: D.edits, editsS17: D.editsS17, rules: D.rules, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, ccPace: D.ccPace, ccSpots: D.ccSpots, ccVar: D.ccVar, ccQuickN: D.ccQuickN, ccRoundsN: D.ccRoundsN, decks: D.decks, halfDecks: D.halfDecks, surr: D.surr, fpHands: D.fpHands, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.editsS17 = keep.editsS17; D.rules = keep.rules; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.ccPace = keep.ccPace; D.ccSpots = keep.ccSpots; D.ccVar = keep.ccVar; D.ccQuickN = keep.ccQuickN; D.ccRoundsN = keep.ccRoundsN; D.decks = keep.decks; D.halfDecks = keep.halfDecks; D.surr = keep.surr; D.fpHands = keep.fpHands; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
+      var keep = { edits: D.edits, editsS17: D.editsS17, rules: D.rules, bay: D.bay, explain: D.explain, franzi: D.franzi, retry: D.retry, retryN: D.retryN, ccPace: D.ccPace, ccSpots: D.ccSpots, ccVar: D.ccVar, ccQuickN: D.ccQuickN, ccRoundsN: D.ccRoundsN, decks: D.decks, halfDecks: D.halfDecks, surr: D.surr, fpHands: D.fpHands, speedBests: D.speedBests, speedSec: D.speedSec }; D = fresh(); D.edits = keep.edits; D.editsS17 = keep.editsS17; D.rules = keep.rules; D.bay = keep.bay; D.explain = keep.explain; D.franzi = keep.franzi; D.retry = keep.retry; D.retryN = keep.retryN; D.ccPace = keep.ccPace; D.ccSpots = keep.ccSpots; D.ccVar = keep.ccVar; D.ccQuickN = keep.ccQuickN; D.ccRoundsN = keep.ccRoundsN; D.decks = keep.decks; D.halfDecks = keep.halfDecks; D.surr = keep.surr; D.fpHands = keep.fpHands; D.speedBests = keep.speedBests; D.speedSec = keep.speedSec;
       ui.confirmReset = false; save();
     },
     toggleExplain: function () { D.explain = !D.explain; save(); },

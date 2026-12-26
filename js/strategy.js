@@ -64,16 +64,32 @@
   var ENHC_DIFF = { 'hard|11|10': 'H', 'hard|11|A': 'H', 'pairs|8,8|10': 'H', 'pairs|8,8|A': 'H', 'pairs|A,A|A': 'H' };
   /* Für diese Felder gibt es keine geprüften Indexwerte ohne Hole Card, sie werden ausgeblendet */
   var ENHC_NODEV = { 'hard|10|10': 1, 'hard|10|A': 1, 'hard|11|A': 1, 'hard|11|10': 1 };
-  function setRules(r, enhc) { RULE = r === 'S17' ? 'S17' : 'H17'; ENHC = !!enhc; }
+  /* Bayerische Spielbanken: Verdoppeln nur, wenn die ersten zwei Karten 9, 10 oder 11 ergeben.
+     Ass-Hände zählen nicht (A,8 ist Soft 19). Statt Double: Soft 18/19 stehen, sonst ziehen. */
+  var D911 = false;
+  function setRules(r, enhc, d911) { RULE = r === 'S17' ? 'S17' : 'H17'; ENHC = !!enhc; D911 = !!d911; }
   function rules() { return RULE; }
   function enhc() { return ENHC; }
-  function defaultAction(c, r, col) {
+  function d911() { return D911; }
+  function dblOk(c, r) { return !D911 || (c === 'hard' && (r === '9' || r === '10' || r === '11')) || (c === 'pairs' && r === '5,5'); }
+  function canDbl(cards) {
+    if (!D911) return true;
+    var t = 0, ace = false;
+    cards.forEach(function (x) { t += value(x.rank); if (x.rank === 'A') ace = true; });
+    return cards.length === 2 && !ace && t >= 9 && t <= 11;
+  }
+  function noDbl(c, r, a) {
+    if (a !== 'D' || dblOk(c, r)) return a;
+    return c === 'soft' && (r === 'A,7' || r === 'A,8' || r === 'A,9') ? 'ST' : 'H';
+  }
+  function baseDefault(c, r, col) {
     var k = cellKey(c, r, col);
     return (ENHC && ENHC_DIFF[k]) || (RULE === 'S17' && S17_DIFF[k]) || DEFAULT[c].cells[r][COLS.indexOf(col)];
   }
+  function defaultAction(c, r, col) { return noDbl(c, r, baseDefault(c, r, col)); }
   function action(c, r, col, edits) {
     var k = cellKey(c, r, col);
-    if (edits && edits[k]) return edits[k];
+    if (edits && edits[k]) return noDbl(c, r, edits[k]);
     return defaultAction(c, r, col);
   }
   function isDefault(c, r, col, edits) {
@@ -175,6 +191,11 @@
     var c = hand.cell, col = c.col, d = dealerName(col), n = total(hand.player);
     var de = 'Der Dealer mit ' + d;
     var bust = 'überkauft sich in etwa ' + BUST[col] + ' % der Fälle';
+    if (D911 && isDefault(c.cat, c.row, col, edits) && baseDefault(c.cat, c.row, col) === 'D' && !dblOk(c.cat, c.row)) {
+      return 'In den Bayerischen Spielbanken darfst du nur mit 9, 10 oder 11 verdoppeln. ' + (act === 'ST'
+        ? 'Ohne Double ist Soft ' + n + ' gegen ' + d + ' schon eine gute Hand, deshalb bleibst du stehen.'
+        : 'Ohne Double ist Soft ' + n + ' zu schwach zum Stehen. Mit einer Karte kannst du dich nicht überkaufen, deshalb ziehst du.');
+    }
     if (!isDefault(c.cat, c.row, col, edits)) {
       return 'Dieses Feld hast du in deiner Strategietabelle selbst festgelegt: ' + ACTIONS[act] + '.';
     }
@@ -237,7 +258,9 @@
     S17: [['soft', 'A,8', '6', 1, '+', 'D'], ['hard', '11', 'A', 1, '+', 'D'], ['hard', '10', 'A', 4, '+', 'D'], ['hard', '15', 'A', 2, '+', 'SUR', 'H', 's']]
   };
   function devAll() {
-    return DEV_COMMON.concat(DEV_RULE[RULE]).filter(function (x) { return !ENHC || !ENHC_NODEV[x[0] + '|' + x[1] + '|' + x[2]]; });
+    return DEV_COMMON.concat(DEV_RULE[RULE]).filter(function (x) {
+      return (!ENHC || !ENHC_NODEV[x[0] + '|' + x[1] + '|' + x[2]]) && (x[5] !== 'D' || dblOk(x[0], x[1]));
+    });
   }
   /* Late Surrender laut Basic Strategy. 15 vs A, 17 vs A und 8,8 vs A nur bei H17. */
   function surBase(cat, row, col, total) {
@@ -284,14 +307,14 @@
     if (o.canSurr && surBase(cell.cat, cell.row, col, cell.total)) base = 'SUR';
     var dev = devFind(cell.cat, cell.row, col, !!o.canSurr), applied = !!dev && devApplies(dev, tc, rc);
     var act = applied ? dev[5] : base;
-    if (act === 'D' && !o.canDouble) act = cell.cat === 'soft' && (cell.row === 'A,7' || cell.row === 'A,8') ? 'ST' : 'H';
+    if (act === 'D' && (!o.canDouble || !canDbl(cards))) act = cell.cat === 'soft' && (cell.row === 'A,7' || cell.row === 'A,8') ? 'ST' : 'H';
     return { act: act, cell: cell, base: base, dev: dev || null, applied: applied };
   }
 
   var api = { COLS: COLS, ACTIONS: ACTIONS, DEFAULT: DEFAULT, MODES: MODES, SKIP: SKIP,
     cellKey: cellKey, action: action, isDefault: isDefault, allCells: allCells,
     pickCell: pickCell, dealFor: dealFor, total: total, explain: explain,
-    setRules: setRules, rules: rules, enhc: enhc, defaultAction: defaultAction, devAll: devAll, surBase: surBase, devList: devList, devFind: devFind, devApplies: devApplies,
+    setRules: setRules, rules: rules, enhc: enhc, d911: d911, dblOk: dblOk, canDbl: canDbl, defaultAction: defaultAction, devAll: devAll, surBase: surBase, devList: devList, devFind: devFind, devApplies: devApplies,
     insIndex: insIndex, insure: insure, colOf: colOf, cellFor: cellFor, decide: decide, value: value };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BJ = api;

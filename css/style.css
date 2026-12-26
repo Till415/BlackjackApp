@@ -528,3 +528,7 @@ h1{font-size:26px;font-weight:800;margin:0}
 .dv-sur{width:72%;margin-left:auto;margin-right:auto}
 .dv-title small{font-weight:400;color:var(--muted)}
 .cell.dim{opacity:.38}
+/* Schalter Bayerische Spielbanken auf der Strategie-Seite */
+.bay-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg2);border-radius:14px;padding:7px 12px;margin:10px 0 0}
+.bay-row span{font-size:15px;font-weight:600;line-height:1.2}
+.bay-row small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
