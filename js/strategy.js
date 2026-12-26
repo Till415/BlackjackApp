@@ -1,6 +1,7 @@
 /* Blackjack-Trainer: Strategie-Kern
-   Regeln: Dealer zieht auf Soft 17 (H17), Verdoppeln nach Teilen erlaubt, kein Surrender.
-   Bewertet wird ausschließlich gegen die Strategietabelle (inkl. eigener Änderungen). */
+   Regeln: Dealer zieht auf Soft 17 (H17), Verdoppeln nach Teilen erlaubt.
+   Training: bewertet nur gegen die Strategietabelle (inkl. eigener Änderungen), ohne Surrender.
+   Card Counting: Tabelle + Deviations (Hi-Lo), Late Surrender per Schalter. */
 (function (root) {
   'use strict';
 
@@ -53,13 +54,30 @@
   function cellKey(c, r, col) { return c + '|' + r + '|' + col; }
 
   /* edits: { "hard|12|4": "ST", ... } – nur geänderte Felder */
+  /* Regel: 'H17' (Dealer zieht auf Soft 17, meist USA) oder 'S17' (Dealer steht, meist Europa).
+     Die Grundtabelle ist H17; bei S17 ändern sich laut BJA-Chart diese Felder. */
+  var RULE = 'H17';
+  var S17_DIFF = { 'hard|11|A': 'H', 'soft|A,7|2': 'ST', 'soft|A,7|A': 'ST', 'soft|A,8|6': 'ST' };
+  /* Ohne verdeckte Karte (ENHC, meist Europa): Bei Dealer-Blackjack sind auch Double- und
+     Split-Einsätze verloren. Laut Wattenberger (Modern Blackjack) dann Hit statt Double/Split: */
+  var ENHC = false;
+  var ENHC_DIFF = { 'hard|11|10': 'H', 'hard|11|A': 'H', 'pairs|8,8|10': 'H', 'pairs|8,8|A': 'H', 'pairs|A,A|A': 'H' };
+  /* Für diese Felder gibt es keine geprüften Indexwerte ohne Hole Card, sie werden ausgeblendet */
+  var ENHC_NODEV = { 'hard|10|10': 1, 'hard|10|A': 1, 'hard|11|A': 1, 'hard|11|10': 1 };
+  function setRules(r, enhc) { RULE = r === 'S17' ? 'S17' : 'H17'; ENHC = !!enhc; }
+  function rules() { return RULE; }
+  function enhc() { return ENHC; }
+  function defaultAction(c, r, col) {
+    var k = cellKey(c, r, col);
+    return (ENHC && ENHC_DIFF[k]) || (RULE === 'S17' && S17_DIFF[k]) || DEFAULT[c].cells[r][COLS.indexOf(col)];
+  }
   function action(c, r, col, edits) {
     var k = cellKey(c, r, col);
     if (edits && edits[k]) return edits[k];
-    return DEFAULT[c].cells[r][COLS.indexOf(col)];
+    return defaultAction(c, r, col);
   }
   function isDefault(c, r, col, edits) {
-    return !(edits && edits[cellKey(c, r, col)] && edits[cellKey(c, r, col)] !== DEFAULT[c].cells[r][COLS.indexOf(col)]);
+    return !(edits && edits[cellKey(c, r, col)] && edits[cellKey(c, r, col)] !== defaultAction(c, r, col));
   }
 
   function allCells(cats) {
@@ -168,7 +186,9 @@
       if (n === 10) return act === 'D'
         ? 'Mit 10 bringt dir jede Zehnerkarte 20. Gegen ' + d + ' bist du im Vorteil, also verdoppelst du den Einsatz.'
         : 'Gegen ' + d + ' kommt der Dealer selbst oft auf 20 oder 21. Darum nur ziehen, nicht verdoppeln.';
-      if (n === 11) return 'Mit 11 ist jede Zehnerkarte eine 21. Das ist die stärkste Hand zum Verdoppeln, auch gegen ' + d + '.';
+      if (n === 11) return act === 'D' ? 'Mit 11 ist jede Zehnerkarte eine 21. Das ist die stärkste Hand zum Verdoppeln, auch gegen ' + d + '.'
+        : ENHC ? 'Ohne verdeckte Karte weißt du nicht, ob der Dealer Blackjack hat. Dann wäre auch der verdoppelte Einsatz weg. Gegen ' + d + ' lohnt sich Verdoppeln deshalb nicht, du ziehst nur.'
+        : 'Bleibt der Dealer auf Soft 17 stehen (S17), lohnt sich Verdoppeln mit 11 gegen ein Ass knapp nicht mehr. Du ziehst nur, ohne zu verdoppeln.';
       if (n >= 17) return 'Mit ' + n + ' ist die Gefahr, dich zu überkaufen, viel zu groß. Stehen ist immer richtig.';
       if (act === 'ST') return de + ' muss ziehen und ' + bust + '. Mit ' + n + ' überkaufst du dich beim Ziehen leicht. Lass den Dealer das Risiko tragen.';
       if (n === 12 && weak(col)) return 'Gegen ' + d + ' überkauft sich der Dealer seltener. Mit 12 überkaufst du dich nur mit einer Zehnerkarte, deshalb ziehst du.';
@@ -181,6 +201,7 @@
       return 'Soft ' + n + ' ist eine starke Hand. Ziehen oder Verdoppeln würde sie meistens nur verschlechtern.';
     }
     var p = c.row.split(',')[0];
+    if (ENHC && act === 'H' && (p === 'A' || p === '8')) return 'Ohne verdeckte Karte weißt du nicht, ob der Dealer Blackjack hat. Dann wäre auch der zweite Einsatz nach dem Teilen weg. Gegen ' + d + ' teilst du deshalb nicht, sondern ziehst.';
     if (p === 'A') return 'Mit zwei Assen startest du zweimal mit 11. Als Paar hättest du nur eine weiche 12.';
     if (p === '8') return '16 ist die schlechteste Hand im Spiel. Geteilt startest du zweimal mit 8, das ist deutlich besser.';
     if (p === 'T') return '20 ist fast unschlagbar. Teilen würde eine sehr gute Hand zerstören.';
@@ -195,9 +216,83 @@
     return 'Gegen ' + d + ' ist der Dealer zu stark, um mit zwei schwachen Händen zu spielen. Du ziehst einfach auf die ' + n + '.';
   }
 
+  /* ---------- Deviations (Hi-Lo, DAS; Werte nach den BJA-Charts für H17 und S17) ----------
+     [Kategorie, Zeile, Dealer, Index, Richtung, Aktion, Basis bei Surrender, Modus]
+     Richtung '+' = ab Index und höher, '-' = bei Index und tiefer.
+     Modus 'ns' = nur wenn Surrender nicht möglich ist, 's' = nur wenn Surrender möglich ist. */
+  var DEV_COMMON = [
+    ['pairs', 'T,T', '4', 6, '+', 'SP'], ['pairs', 'T,T', '5', 5, '+', 'SP'], ['pairs', 'T,T', '6', 4, '+', 'SP'],
+    ['soft', 'A,8', '4', 3, '+', 'D'], ['soft', 'A,8', '5', 1, '+', 'D'],
+    ['hard', '16', '9', 4, '+', 'ST', 0, 'ns'], ['hard', '16', '10', 0, '+', 'ST', 0, 'ns'], ['hard', '15', '10', 4, '+', 'ST', 0, 'ns'],
+    ['hard', '13', '2', -1, '-', 'H'], ['hard', '13', '3', -2, '-', 'H'],
+    ['hard', '12', '2', 3, '+', 'ST'], ['hard', '12', '3', 2, '+', 'ST'], ['hard', '12', '4', 0, '-', 'H'],
+    ['hard', '12', '5', -2, '-', 'H'], ['hard', '12', '6', -1, '-', 'H'],
+    ['hard', '10', '10', 4, '+', 'D'], ['hard', '9', '2', 1, '+', 'D'], ['hard', '9', '7', 3, '+', 'D'],
+    ['hard', '16', '8', 4, '+', 'SUR', 'H', 's'], ['hard', '16', '9', -1, '-', 'H', 'SUR', 's'],
+    ['hard', '15', '9', 2, '+', 'SUR', 'H', 's'], ['hard', '15', '10', 0, '-', 'H', 'SUR', 's']
+  ];
+  /* Unterschiede H17 / S17 laut BJA-Chart */
+  var DEV_RULE = {
+    H17: [['soft', 'A,8', '6', 0, '-', 'ST'], ['hard', '11', 'A', -1, '-', 'H'], ['hard', '10', 'A', 3, '+', 'D'], ['hard', '15', 'A', -1, '-', 'H', 'SUR', 's']],
+    S17: [['soft', 'A,8', '6', 1, '+', 'D'], ['hard', '11', 'A', 1, '+', 'D'], ['hard', '10', 'A', 4, '+', 'D'], ['hard', '15', 'A', 2, '+', 'SUR', 'H', 's']]
+  };
+  function devAll() {
+    return DEV_COMMON.concat(DEV_RULE[RULE]).filter(function (x) { return !ENHC || !ENHC_NODEV[x[0] + '|' + x[1] + '|' + x[2]]; });
+  }
+  /* Late Surrender laut Basic Strategy. 15 vs A, 17 vs A und 8,8 vs A nur bei H17. */
+  function surBase(cat, row, col, total) {
+    if (cat === 'hard' && row === '16') return col === '9' || col === '10' || col === 'A';
+    if (cat === 'hard' && row === '15') return col === '10' || (col === 'A' && RULE === 'H17');
+    if (cat === 'hard' && row === '17+') return total === 17 && col === 'A' && RULE === 'H17';
+    if (cat === 'pairs' && row === '8,8') return col === 'A' && RULE === 'H17';
+    return false;
+  }
+  function devList(surr) { return devAll().filter(function (x) { return !x[7] || (x[7] === 's') === !!surr; }); }
+  function devFind(cat, row, col, surr) { return devList(surr).filter(function (x) { return x[0] === cat && x[1] === row && x[2] === col; })[0]; }
+  /* Gilt die Abweichung? Bei Index 0 und True Count 0 entscheidet das Vorzeichen des Running Counts. */
+  function devApplies(d, tc, rc) {
+    var i = d[3];
+    if (d[4] === '+') return tc > i || (tc === i && (i !== 0 || rc > 0));
+    return tc < i || (tc === i && (i !== 0 || rc < 0));
+  }
+  function insIndex(decks) { return decks === 1 ? 1.5 : decks === 2 ? 2.5 : 3; }
+  /* Mit ganzzahligem (abgeschnittenem) True Count: ab dem aufgerundeten Index versichern */
+  function insure(tc, decks) { return tc >= Math.ceil(insIndex(decks)); }
+  function colOf(rank) { return TENS.indexOf(rank) >= 0 || rank === 'T' ? '10' : rank; }
+  function hardRow(t) { return t <= 8 ? (t < 5 ? '5' : String(t)) : t >= 17 ? '17+' : String(t); }
+  /* Tabellenfeld für beliebige Karten (auch 3+ Karten, nach Split) */
+  function cellFor(cards, col, allowSplit) {
+    if (allowSplit && cards.length === 2 && value(cards[0].rank) === value(cards[1].rank)) {
+      var v = value(cards[0].rank);
+      return { cat: 'pairs', row: (v === 11 ? 'A' : v === 10 ? 'T' : String(v)) + ',' + (v === 11 ? 'A' : v === 10 ? 'T' : String(v)), col: col };
+    }
+    var t = 0, aces = 0;
+    cards.forEach(function (c) { t += value(c.rank); if (c.rank === 'A') aces++; });
+    while (t > 21 && aces) { t -= 10; aces--; }
+    if (aces > 0 && t >= 13 && t <= 20) return { cat: 'soft', row: 'A,' + (t - 11), col: col, total: t };
+    if (aces > 0 && t === 12) return { cat: 'soft', row: 'A,A', col: col, total: t, fixed: 'H' };
+    return { cat: 'hard', row: hardRow(t), col: col, total: t };
+  }
+  /* Richtige Aktion: Tabelle (mit eigenen Änderungen) + Deviations zum True Count.
+     o = { canSplit, canDouble, canSurr } */
+  function decide(cards, upRank, tc, rc, o, edits) {
+    o = o || {};
+    var col = colOf(upRank), cell = cellFor(cards, col, !!o.canSplit);
+    if (cell.fixed) return { act: cell.fixed, cell: cell, base: cell.fixed, dev: null, applied: false };
+    var base = action(cell.cat, cell.row, col, edits);
+    if (base === 'SP' && cell.cat !== 'pairs') base = 'H';
+    if (o.canSurr && surBase(cell.cat, cell.row, col, cell.total)) base = 'SUR';
+    var dev = devFind(cell.cat, cell.row, col, !!o.canSurr), applied = !!dev && devApplies(dev, tc, rc);
+    var act = applied ? dev[5] : base;
+    if (act === 'D' && !o.canDouble) act = cell.cat === 'soft' && (cell.row === 'A,7' || cell.row === 'A,8') ? 'ST' : 'H';
+    return { act: act, cell: cell, base: base, dev: dev || null, applied: applied };
+  }
+
   var api = { COLS: COLS, ACTIONS: ACTIONS, DEFAULT: DEFAULT, MODES: MODES, SKIP: SKIP,
     cellKey: cellKey, action: action, isDefault: isDefault, allCells: allCells,
-    pickCell: pickCell, dealFor: dealFor, total: total, explain: explain };
+    pickCell: pickCell, dealFor: dealFor, total: total, explain: explain,
+    setRules: setRules, rules: rules, enhc: enhc, defaultAction: defaultAction, devAll: devAll, surBase: surBase, devList: devList, devFind: devFind, devApplies: devApplies,
+    insIndex: insIndex, insure: insure, colOf: colOf, cellFor: cellFor, decide: decide, value: value };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BJ = api;
 })(this);
